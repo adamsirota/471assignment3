@@ -75,6 +75,26 @@ h1 {
     font-family: Arial, sans-serif;
 }
 
+.r-label-bg {
+    fill: #fff;
+    fill-opacity: 0.92;
+    stroke: #eee;
+}
+
+.factor-notes {
+    margin-top: 0.9rem;
+    font-size: 14px;
+}
+
+.factor-note {
+    margin: 0.15rem 0;
+    color: #555;
+}
+
+.factor-note.active {
+    color: #222;
+}
+
 .legend,
 .summary {
     margin-top: 0.75rem;

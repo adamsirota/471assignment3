@@ -12,16 +12,21 @@
         <h1>World Happiness Report</h1>
         <p>
             Each point is one country in the World Happiness Report. The horizontal axis is how many
-            ladder points of that country’s life evaluation are explained by social support. The vertical
+            ladder points of that country’s life evaluation are explained by the selected factor. The vertical
             axis is happiness rank, with rank 1 (happiest) at the top.
         </p>
 
         <div class="controls row g-3 align-items-end">
+            <div class="col-sm-7 col-md-6">
+                <label for="factor" class="form-label">Factor</label>
+                <select id="factor" class="form-select"></select>
+            </div>
             <div class="col-sm-4 col-md-3">
                 <label for="year" class="form-label">Year</label>
                 <select id="year" class="form-select"></select>
             </div>
         </div>
+        <div id="factor-notes" class="factor-notes"></div>
         <div id="legend" class="legend">
             <span><i class="swatch dot"></i>Country</span>
             <span><i class="swatch line"></i>Linear fit</span>
