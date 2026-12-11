@@ -85,6 +85,7 @@ chart.append("text")
 
 const plot = chart.append("g").attr("clip-path", "url(#plot-clip)");
 const trend = plot.append("line").attr("class", "trend");
+const labels = chart.append("g").attr("class", "labels");
 const dots = plot.append("g");
 const highlight = plot.append("circle")
     .attr("class", "highlight")
@@ -109,6 +110,45 @@ const summary = d3.select("#summary");
 const yearSelect = d3.select("#year");
 const factorSelect = d3.select("#factor");
 const factorNotes = d3.select("#factor-notes");
+const detailTitle = d3.select("#detail-title");
+let selectedCountry = null;
+
+const dMargin = { top: 10, right: 24, bottom: 36, left: 190 };
+const dWidth = 820 - dMargin.left - dMargin.right;
+const dHeight = 250 - dMargin.top - dMargin.bottom;
+
+const detailSvg = d3.select("#detail")
+    .append("svg")
+    .attr("viewBox", `0 0 ${dWidth + dMargin.left + dMargin.right} ${dHeight + dMargin.top + dMargin.bottom}`)
+    .attr("role", "img")
+    .attr("aria-label", "Bar chart of the six factors for the selected country");
+
+const detail = detailSvg.append("g")
+    .attr("transform", `translate(${dMargin.left},${dMargin.top})`);
+
+const dx = d3.scaleLinear().range([0, dWidth]);
+const dy = d3.scaleBand()
+    .domain(factors.map((f) => f.id))
+    .range([0, dHeight])
+    .padding(0.25);
+
+const color = d3.scaleDiverging((t) => d3.interpolatePuOr(1 - t)).clamp(true);
+const dotColor = (d) => d.residual == null ? "#999" : color(d.residual);
+
+const dxAxisG = detail.append("g")
+    .attr("class", "x-axis")
+    .attr("transform", `translate(0,${dHeight})`);
+
+detail.append("g")
+    .attr("class", "y-axis")
+    .call(d3.axisLeft(dy).tickFormat((id) => factors.find((f) => f.id === id).label));
+
+detail.append("text")
+    .attr("class", "axis-label")
+    .attr("x", dWidth / 2)
+    .attr("y", dHeight + 32)
+    .attr("text-anchor", "middle")
+    .text("Ladder points explained (tick = world average)");
 
 factorNotes.selectAll("p")
     .data(factors)
@@ -116,10 +156,11 @@ factorNotes.selectAll("p")
     .attr("class", "factor-note")
     .html((d) => `<strong>${d.label}.</strong> ${d.blurb}`);
 
-const xScale = d3.scaleLinear().range([0, width]);
-const yScale = d3.scaleLinear().range([0, height]);
+const xScale = d3.scaleLinear().range([12, width - 12]);
+const yScale = d3.scaleLinear().range([12, height - 12]);
 
 let byYear = new Map();
+let allRows = [];
 let current = [];
 let delaunay = null;
 let activeFactor = factors[0];
@@ -135,11 +176,11 @@ function fit(data, factor) {
     let syy = 0;
     let sxy = 0;
     for (const d of data) {
-        const dx = d[factor.id] - xMean;
-        const dy = d.rank - yMean;
-        sxx += dx * dx;
-        syy += dy * dy;
-        sxy += dx * dy;
+        const diffX = d[factor.id] - xMean;
+        const diffY = d.rank - yMean;
+        sxx += diffX * diffX;
+        syy += diffY * diffY;
+        sxy += diffX * diffY;
     }
     if (sxx === 0 || syy === 0) {
         return { slope: 0, intercept: yMean, r: 0, n: data.length };
@@ -168,8 +209,55 @@ function placeR(text) {
         .attr("height", box.height + 6);
 }
 
+function nearestCountry(event) {
+    if (!delaunay || current.length === 0) return null;
+    const [mx, my] = d3.pointer(event);
+    return current[delaunay.find(mx, my)];
+}
+
+function renderDetail() {
+    const year = +yearSelect.property("value");
+    const rows = byYear.get(year) || [];
+    const country = rows.find((d) => d.country === selectedCountry);
+
+    dots.selectAll("circle")
+        .classed("selected", (d) => d.country === selectedCountry)
+        .filter(".selected").raise();
+
+    if (!country) {
+        detailTitle.text("Click a country to see its breakdown");
+        detail.selectAll(".bar, .avg").remove();
+        return;
+    }
+
+    const avg = new Map(factors.map((f) => [f.id, d3.mean(rows, (d) => d[f.id])]));
+    detailTitle.text(`${country.country} in ${year}: rank ${country.rank}`);
+
+    detail.selectAll(".bar")
+        .data(factors, (f) => f.id)
+        .join("rect")
+        .attr("class", "bar")
+        .classed("active", (f) => f.id === activeFactor.id)
+        .attr("y", (f) => dy(f.id))
+        .attr("height", dy.bandwidth())
+        .attr("x", 0)
+        .transition().duration(400)
+        .attr("width", (f) => dx(Math.max(0, country[f.id] ?? 0)));
+
+    detail.selectAll(".avg")
+        .data(factors, (f) => f.id)
+        .join("line")
+        .attr("class", "avg")
+        .attr("y1", (f) => dy(f.id) - 3)
+        .attr("y2", (f) => dy(f.id) + dy.bandwidth() + 3)
+        .transition().duration(400)
+        .attr("x1", (f) => dx(avg.get(f.id) ?? 0))
+        .attr("x2", (f) => dx(avg.get(f.id) ?? 0));
+}
+
 function render() {
     const year = +yearSelect.property("value");
+    d3.select("#year-label").text(year);
     activeFactor = factors.find((factor) => factor.id === factorSelect.property("value")) || factors[0];
     current = (byYear.get(year) || [])
         .filter((d) => Number.isFinite(d[activeFactor.id]))
@@ -183,11 +271,11 @@ function render() {
     if (current.length === 0) {
         delaunay = null;
         summary.text(`${year}: no countries have a value for ${factorName(activeFactor)}.`);
+        renderDetail();
         return;
     }
 
-    const min = d3.min(current, (d) => d[activeFactor.id]);
-    const max = d3.max(current, (d) => d[activeFactor.id]);
+    const [min, max] = d3.extent(allRows, (d) => d[activeFactor.id]);
     xScale.domain([min < 0 ? min * 1.06 : 0, max > 0 ? max * 1.06 : 1]);
     yScale.domain([1, d3.max(current, (d) => d.rank)]);
 
@@ -216,10 +304,12 @@ function render() {
             (enter) => enter.append("circle")
                 .attr("class", "dot")
                 .attr("r", 0)
+                .style("fill", dotColor)
                 .attr("cx", (d) => xScale(d[activeFactor.id]))
                 .attr("cy", (d) => yScale(d.rank))
-                .call((enter) => enter.transition().duration(400).attr("r", 5)),
+                .call((enter) => enter.transition().duration(400).style("fill", dotColor).attr("r", 5)),
             (update) => update.call((update) => update.transition().duration(400)
+                .style("fill", dotColor)
                 .attr("cx", (d) => xScale(d[activeFactor.id]))
                 .attr("cy", (d) => yScale(d.rank))
                 .attr("r", 5)),
@@ -231,6 +321,19 @@ function render() {
         (d) => xScale(d[activeFactor.id]),
         (d) => yScale(d.rank)
     );
+
+    const extremes = [...current.slice(0, 3), ...current.slice(-3)]; // current is sorted by rank
+    labels.selectAll("text")
+        .data(extremes, (d) => d.country)
+        .join("text")
+        .attr("class", "extreme-label")
+        .attr("x", (d) => xScale(d[activeFactor.id]))
+        .attr("y", (d) => yScale(d.rank) - 9)
+        .attr("text-anchor", (d) => {
+            const x = xScale(d[activeFactor.id]);
+            return x > width * 0.85 ? "end" : x < width * 0.15 ? "start" : "middle";
+        })
+        .text((d) => d.country);
 
     const rText = signed(model.r);
     const name = factorName(activeFactor);
@@ -244,33 +347,44 @@ function render() {
     }
 
     placeR(`Pearson r = ${rText}`);
-    summary.text(`${year}: ${model.n} countries. Pearson r = ${rText}. ${direction}`);
+    const total = (byYear.get(year) || []).length;
+    const dropped = total - model.n;
+    const note = dropped > 0 ? ` (${dropped} of ${total} countries have no value for this factor and are not shown.)` : "";
+    summary.text(`${year}: ${model.n} countries. Pearson r = ${rText}. ${direction}${note}`);
     svg.attr("aria-label",
         `Scatter plot of happiness rank versus ${name} in ${year}. Pearson correlation ${rText}. ${direction}`);
+    renderDetail();
 }
 
 overlay
     .on("mousemove", (event) => {
         if (!delaunay || current.length === 0) return;
-        const [mx, my] = d3.pointer(event);
-        const d = current[delaunay.find(mx, my)];
+        const d = nearestCountry(event);
+        if (!d) return;
         highlight
             .style("display", null)
             .attr("cx", xScale(d[activeFactor.id]))
             .attr("cy", yScale(d.rank));
         tooltip
             .style("display", "block")
-            .style("left", `${event.pageX + 12}px`)
-            .style("top", `${event.pageY + 12}px`)
             .html(
                 `<strong>${d.country}</strong><br>` +
-                `Rank ${d.rank}<br>` +
+                `Rank ${d.rank}` + (d.score != null ? ` (score ${d.score.toFixed(2)})` : "") + `<br>` +
                 `${activeFactor.label} ${valueFormat(d[activeFactor.id])}`
             );
+        const tw = tooltip.node().offsetWidth;
+        const left = event.pageX + 12 + tw > window.innerWidth ? event.pageX - tw - 12 : event.pageX + 12;
+        tooltip.style("left", `${left}px`).style("top", `${event.pageY + 12}px`);
     })
     .on("mouseleave", () => {
         highlight.style("display", "none");
         tooltip.style("display", "none");
+    })
+    .on("click", (event) => {
+        const d = nearestCountry(event);
+        if (!d) return;
+        selectedCountry = d.country === selectedCountry ? null : d.country; // click again to deselect
+        renderDetail();
     });
 
 function readFactor(row, column) {
@@ -280,12 +394,47 @@ function readFactor(row, column) {
     return Number.isFinite(value) ? value : null;
 }
 
+const playBtn = d3.select("#play");
+let timer = null;
+
+function stopPlaying() {
+    if (timer) { timer.stop(); timer = null; }
+    playBtn.text("▶ Play");
+}
+
+function startPlaying() {
+    const min = +yearSelect.attr("min");
+    const max = +yearSelect.attr("max");
+    if (+yearSelect.property("value") >= max) yearSelect.property("value", min); // restart from the beginning
+    render();
+    playBtn.text("⏸ Pause");
+    timer = d3.interval(() => {
+        const next = +yearSelect.property("value") + 1;
+        if (next > max) { stopPlaying(); return; }
+        yearSelect.property("value", next);
+        render();
+    }, 1400);
+}
+
+playBtn.on("click", () => (timer ? stopPlaying() : startPlaying()));
+
+d3.selectAll(".try-this button").on("click", function () {
+    stopPlaying();
+    factorSelect.property("value", this.dataset.factor);
+    yearSelect.property("value", this.dataset.year);
+    render();
+});
+
 d3.csv("data/WHR26_Data_Figure_2.1.csv", (row) => {
     const record = {
         year: +row.Year,
         rank: +row.Rank,
         country: row["Country name"]
     };
+    record.score = readFactor(row, "Life evaluation (3-year average)");
+    record.residual = readFactor(row, "Dystopia + residual");
+    record.lower = readFactor(row, "Lower whisker");
+    record.upper = readFactor(row, "Upper whisker");
     if (!Number.isFinite(record.year) || !Number.isFinite(record.rank) || !record.country) return null;
     for (const factor of factors) {
         record[factor.id] = readFactor(row, factor.column);
@@ -294,7 +443,8 @@ d3.csv("data/WHR26_Data_Figure_2.1.csv", (row) => {
 }).then((rows) => {
     const data = rows.filter((d) => d && factors.some((factor) => Number.isFinite(d[factor.id])));
     byYear = d3.group(data, (d) => d.year);
-    const years = Array.from(byYear.keys()).sort((a, b) => b - a);
+    allRows = data;
+    const years = Array.from(byYear.keys()).sort(d3.ascending);
 
     factorSelect.selectAll("option")
         .data(factors)
@@ -303,14 +453,26 @@ d3.csv("data/WHR26_Data_Figure_2.1.csv", (row) => {
         .property("selected", (d) => d.id === "social")
         .text((d) => d.label);
 
-    yearSelect.selectAll("option")
-        .data(years)
-        .join("option")
-        .attr("value", (d) => d)
-        .text((d) => d);
+    yearSelect
+        .attr("min", years[0])
+        .attr("max", years[years.length - 1])
+        .attr("step", 1)
+        .property("value", years[years.length - 1]); 
+    playBtn.property("disabled", false);
 
+
+    dx.domain([0, d3.max(data, (d) => d3.max(factors, (f) => d[f.id])) * 1.05]);
+    
+    
+    const resid = data.map((d) => d.residual).filter(Number.isFinite).sort(d3.ascending);
+    color.domain([d3.quantile(resid, 0.05), d3.median(resid), d3.quantile(resid, 0.95)]);
+
+    d3.select("#color-bar").style("background",
+        `linear-gradient(to right, ${d3.range(0, 1.01, 0.1).map((t) => color.interpolator()(t)).join(",")})`);
+
+    dxAxisG.call(d3.axisBottom(dx).ticks(6));
     factorSelect.on("change", render);
-    yearSelect.on("change", render);
+    yearSelect.on("input", () => { stopPlaying(); render(); }); 
     render();
 }).catch((error) => {
     summary.text("Could not load the World Happiness Report file.");
