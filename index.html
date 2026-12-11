@@ -62,6 +62,19 @@
         <div id="vis"></div>
         <h2 id="detail-title" class="detail-title">Click a country to see its breakdown</h2>
         <div id="detail"></div>
+
+        <h2 class="detail-title">Happiness rank by country</h2>
+        <p class="map-note">
+            Darker blue is a better rank for the year selected above. Gray means that country was not ranked
+            that year. Kosovo, North Cyprus, and Somaliland appear in the report but are not separate shapes on this map.
+        </p>
+        <div class="legend">
+            <span>Happiest</span>
+            <i id="rank-bar"></i>
+            <span>Least happy</span>
+        </div>
+        <div id="map"></div>
+
         <footer class="source">
         <p>
             <strong>Data:</strong> Helliwell, J. F., Layard, R., Sachs, J. D., De Neve, J.-E., Aknin, L. B., &amp; Wang, S. (Eds.). (2026).
@@ -75,6 +88,8 @@
     </div>
 
     <script src="https://d3js.org/d3.v7.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+    <script src="js/country-ids.js"></script>
     <script src="js/script.js"></script>
 </body>
 </html>

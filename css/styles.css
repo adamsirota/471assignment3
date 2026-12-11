@@ -171,12 +171,46 @@ h1 {
     stroke-width: 2.5;
 }
 
-#color-bar {
+#color-bar,
+#rank-bar {
     display: inline-block;
     width: 120px;
     height: 10px;
     vertical-align: middle;
     margin: 0 4px;
+    border: 1px solid #ddd;
+}
+
+.map-note {
+    font-size: 14px;
+    margin: 0.25rem 0 0.5rem;
+}
+
+#map svg {
+    display: block;
+    margin: 0.5rem 0 0;
+    border: 1px solid #ccc;
+    background: #fff;
+    max-width: 100%;
+    height: auto;
+}
+
+.map-sphere {
+    fill: #d4e6f4;
+}
+
+.map-country {
+    stroke: #fff;
+    stroke-width: 0.4;
+}
+
+.map-country.ranked {
+    cursor: pointer;
+}
+
+.map-country.selected {
+    stroke: #111;
+    stroke-width: 1.4;
 }
 
 .try-this {

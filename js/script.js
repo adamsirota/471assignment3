@@ -215,7 +215,98 @@ function nearestCountry(event) {
     return current[delaunay.find(mx, my)];
 }
 
+const mapWidth = 820;
+const mapHeight = 440;
+const mapSvg = d3.select("#map")
+    .append("svg")
+    .attr("viewBox", `0 0 ${mapWidth} ${mapHeight}`)
+    .attr("role", "img")
+    .attr("aria-label", "Choropleth of happiness rank by country");
+const projection = d3.geoNaturalEarth1();
+const geoPath = d3.geoPath(projection);
+const rankColor = d3.scaleSequential((t) => d3.interpolateBlues(0.22 + 0.78 * t));
+let rankById = new Map();
+
+function countryId(feature) {
+    return String(+feature.id);
+}
+
+function initMap(topology) {
+    const features = topojson.feature(topology, topology.objects.countries).features
+        .filter((feature) => countryId(feature) !== "10");
+    projection.fitExtent([[8, 8], [mapWidth - 8, mapHeight - 8]], {
+        type: "FeatureCollection",
+        features
+    });
+
+    mapSvg.append("path")
+        .datum({ type: "Sphere" })
+        .attr("class", "map-sphere")
+        .attr("d", geoPath);
+
+    mapSvg.append("g")
+        .selectAll("path")
+        .data(features)
+        .join("path")
+        .attr("class", "map-country")
+        .attr("data-id", countryId)
+        .attr("d", geoPath)
+        .on("mousemove", (event, feature) => {
+            const row = rankById.get(countryId(feature));
+            if (!row) {
+                tooltip.style("display", "none");
+                return;
+            }
+            tooltip
+                .style("display", "block")
+                .html(
+                    `<strong>${row.country}</strong><br>` +
+                    `Rank ${row.rank}` + (row.score != null ? ` (score ${row.score.toFixed(2)})` : "")
+                );
+            const tipWidth = tooltip.node().offsetWidth;
+            const left = event.pageX + 12 + tipWidth > window.innerWidth ? event.pageX - tipWidth - 12 : event.pageX + 12;
+            tooltip.style("left", `${left}px`).style("top", `${event.pageY + 12}px`);
+        })
+        .on("mouseleave", () => tooltip.style("display", "none"))
+        .on("click", (event, feature) => {
+            const row = rankById.get(countryId(feature));
+            if (!row) return;
+            selectedCountry = row.country === selectedCountry ? null : row.country;
+            renderDetail();
+        });
+
+    d3.select("#rank-bar").style("background",
+        `linear-gradient(to right, ${d3.range(0, 1.01, 0.1).map((t) => rankColor.interpolator()(1 - t)).join(",")})`);
+}
+
+function renderMap() {
+    if (mapSvg.select(".map-country").empty()) return;
+    const year = +yearSelect.property("value");
+    const rows = byYear.get(year) || [];
+    rankById = new Map();
+    for (const row of rows) {
+        const id = countryIds[row.country];
+        if (id) rankById.set(id, row);
+    }
+    rankColor.domain([d3.max(rows, (d) => d.rank) || 1, 1]);
+    mapSvg.selectAll(".map-country")
+        .classed("ranked", (feature) => rankById.has(countryId(feature)))
+        .classed("selected", (feature) => {
+            const row = rankById.get(countryId(feature));
+            return Boolean(row && row.country === selectedCountry);
+        })
+        .transition().duration(400)
+        .style("fill", (feature) => {
+            const row = rankById.get(countryId(feature));
+            return row ? rankColor(row.rank) : "#e6e6e6";
+        });
+    mapSvg.selectAll(".map-country.selected").raise();
+    mapSvg.attr("aria-label",
+        `Choropleth of happiness rank by country in ${year}. Darker blue is a better rank.`);
+}
+
 function renderDetail() {
+    renderMap();
     const year = +yearSelect.property("value");
     const rows = byYear.get(year) || [];
     const country = rows.find((d) => d.country === selectedCountry);
@@ -425,7 +516,8 @@ d3.selectAll(".try-this button").on("click", function () {
     render();
 });
 
-d3.csv("data/WHR26_Data_Figure_2.1.csv", (row) => {
+Promise.all([
+    d3.csv("data/WHR26_Data_Figure_2.1.csv", (row) => {
     const record = {
         year: +row.Year,
         rank: +row.Rank,
@@ -440,7 +532,10 @@ d3.csv("data/WHR26_Data_Figure_2.1.csv", (row) => {
         record[factor.id] = readFactor(row, factor.column);
     }
     return record;
-}).then((rows) => {
+    }),
+    d3.json("data/countries-50m.json")
+]).then(([rows, topology]) => {
+    initMap(topology);
     const data = rows.filter((d) => d && factors.some((factor) => Number.isFinite(d[factor.id])));
     byYear = d3.group(data, (d) => d.year);
     allRows = data;
@@ -475,6 +570,6 @@ d3.csv("data/WHR26_Data_Figure_2.1.csv", (row) => {
     yearSelect.on("input", () => { stopPlaying(); render(); }); 
     render();
 }).catch((error) => {
-    summary.text("Could not load the World Happiness Report file.");
+    summary.text("Could not load the World Happiness Report file or the country map.");
     console.error(error);
 });
