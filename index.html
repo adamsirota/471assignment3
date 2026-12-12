@@ -8,74 +8,107 @@
     <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
-    <div class="container">
-        <h1>Income, social support, and health track happiness. Generosity barely does.</h1>
-        <p><strong>Team:</strong> Alex Zheng and Adam Sirota (CMSC471, Fall 2026, Group #3)</p>
-        <p class="lead">
-            Every year, the World Happiness Report ranks countries by how people rate their own lives.
-            But a rank on its own doesn't say why. This page breaks each country's score into six
-            ingredients so you can ask: which ones track happiness most closely, and which countries break the pattern?
-        </p>
-        <p>
-            <strong>What we found:</strong> Log GDP per capita, social support, and healthy life expectancy
-            have the strongest links to happiness rank (|r| around 0.7 to 0.8). Freedom to make life choices
-            and perceptions of corruption are moderate (around 0.6 and 0.4). Generosity shows almost no pattern.
-        </p>
-        <p>
-            <strong>How to read it:</strong> Each point is one country in the World Happiness Report. The horizontal axis is how many
-            ladder points of that country’s life evaluation are explained by the selected factor. The vertical
-            axis is happiness rank, with rank 1 (happiest) at the top. A correlation (r) near −1 means a strong link, because lower rank numbers 
-            are better, and a value near 0 means no clear pattern. Color shows whether a country is happier or less happy than the six factors predict.
-        </p>
-        <div class="try-this">
-            <strong>Try this:</strong>
-            <button type="button" class="btn btn-link btn-sm" data-factor="gdp" data-year="2025">Strong link: income</button>
-            <button type="button" class="btn btn-link btn-sm" data-factor="social" data-year="2025">Strong link: social support</button>
-            <button type="button" class="btn btn-link btn-sm" data-factor="health" data-year="2025">Strong link: healthy life expectancy</button>
-            <button type="button" class="btn btn-link btn-sm" data-factor="generosity" data-year="2025">Almost no pattern: generosity</button>
-        </div>
+    <div class="page">
+        <header class="masthead">
+            <p class="kicker">World Happiness Report 2026</p>
+            <p><strong>Team:</strong> Alex Zheng and Adam Sirota (CMSC471, Fall 2026, Group #3)</p>
+            <h1>Income, social support, and health track happiness. Generosity barely does.</h1>
+            <p class="lead">
+                The report ranks countries by how people rate their own lives. These three views split that score
+                into six ingredients: which ones move with rank, what one country is made of, and where the happiest countries are.
+            </p>
+            <p class="findings">
+                Log GDP per capita, social support, and healthy life expectancy have the strongest links to rank
+                (|r| about 0.7 to 0.8). Freedom and perceptions of corruption are moderate. Generosity shows almost no pattern.
+            </p>
+        </header>
 
-        <div class="controls row g-3 align-items-end">
-            <div class="col-sm-7 col-md-6">
-                <label for="factor" class="form-label">Factor</label>
-                <select id="factor" class="form-select"></select>
+        <section class="panel" aria-labelledby="scatter-heading">
+            <p class="section-index">01 — Scatter</p>
+            <h2 id="scatter-heading">Which ingredients track rank?</h2>
+            <p class="section-copy">
+                Each point is a country. The horizontal axis is how many ladder points the selected factor explains.
+                Rank 1, the happiest, is at the top, so a correlation near −1 is a strong link. Color shows whether a
+                country is happier or less happy than the six factors together would predict.
+            </p>
+            <div class="try-this">
+                <span class="try-label">Try this</span>
+                <button type="button" class="btn btn-link btn-sm" data-factor="gdp" data-year="2025">Strong link: income</button>
+                <button type="button" class="btn btn-link btn-sm" data-factor="social" data-year="2025">Strong link: social support</button>
+                <button type="button" class="btn btn-link btn-sm" data-factor="health" data-year="2025">Strong link: healthy life expectancy</button>
+                <button type="button" class="btn btn-link btn-sm" data-factor="generosity" data-year="2025">Almost no pattern: generosity</button>
             </div>
-            <div class="col-sm-5 col-md-4">
-                <label for="year" class="form-label">Year: <strong id="year-label"></strong> (3-year average)</label>
-                <div class="d-flex align-items-center gap-2">
-                    <button id="play" type="button" class="btn btn-outline-secondary btn-sm" disabled>▶ Play</button>
-                    <input id="year" type="range" class="form-range">
+
+            <div class="controls row g-3 align-items-end">
+                <div class="col-sm-7 col-md-6">
+                    <label for="factor" class="form-label">Factor</label>
+                    <select id="factor" class="form-select"></select>
+                </div>
+                <div class="col-sm-5 col-md-4">
+                    <label for="year" class="form-label">Year: <strong id="year-label"></strong> (3-year average)</label>
+                    <div class="d-flex align-items-center gap-2">
+                        <button id="play" type="button" class="btn btn-outline-secondary btn-sm" disabled>▶ Play</button>
+                        <input id="year" type="range" class="form-range">
+                    </div>
                 </div>
             </div>
-        </div>
-        <div id="factor-notes" class="factor-notes"></div>
-        <div id="legend" class="legend">
-            <span><i class="swatch line"></i>Linear fit</span>
-            <span class="color-legend">
-                Compared with what the six factors predict:
-                <span>lower</span>
-                <i id="color-bar"></i>
-                <span>higher</span>
-                (middle = typical)
-            </span>
-        </div>
-        <p id="summary" class="summary" aria-live="polite">Loading…</p>
-        <div id="vis"></div>
-        <h2 id="detail-title" class="detail-title">Click a country to see its breakdown</h2>
-        <div id="detail"></div>
+            <div id="factor-notes" class="factor-notes"></div>
+            <div id="legend" class="legend">
+                <span><i class="swatch line"></i>Linear fit</span>
+                <span class="color-legend">
+                    Compared with what the six factors predict:
+                    <span>lower</span>
+                    <i id="color-bar"></i>
+                    <span>higher</span>
+                    (middle = typical)
+                </span>
+            </div>
+            <p id="summary" class="summary" aria-live="polite">Loading…</p>
+            <div id="vis"></div>
+        </section>
+
+        <section class="panel" aria-labelledby="detail-heading">
+            <p class="section-index">02 — Country</p>
+            <h2 id="detail-heading">One country, six ingredients</h2>
+            <p class="section-copy">
+                Click a point above, or a country on the map. Each bar is one ingredient of that country’s score.
+                The tick is the average for the selected year, and the darker bar is the factor on the scatter plot.
+            </p>
+            <h3 id="detail-title" class="detail-title">Click a country to see its breakdown</h3>
+            <div id="detail"></div>
+        </section>
+
+        <section class="panel" aria-labelledby="map-heading">
+            <p class="section-index">03 — Map</p>
+            <h2 id="map-heading">Where happiness sits</h2>
+            <p class="map-note">
+                Same year as the charts above. Darker blue is a better rank. Gray was not ranked that year.
+                Kosovo, North Cyprus, and Somaliland are in the report but have no separate shape here.
+                Click a country to open its breakdown.
+            </p>
+            <div class="legend">
+                <span>Happiest</span>
+                <i id="rank-bar"></i>
+                <span>Least happy</span>
+            </div>
+            <div id="map"></div>
+        </section>
+
         <footer class="source">
-        <p>
-            <strong>Data:</strong> Helliwell, J. F., Layard, R., Sachs, J. D., De Neve, J.-E., Aknin, L. B., &amp; Wang, S. (Eds.). (2026).
-            <em>World Happiness Report 2026</em>. University of Oxford: Wellbeing Research Centre.
-            Figure 2.1 data from <a href="https://worldhappiness.report/ed/2026/">worldhappiness.report</a>.
-            Survey data come from the Gallup World Poll. Factor values are model-based contributions
-            to each country's life evaluation, not raw measurements.
-        </p>
-</footer>
+            <p>
+                <strong>Data:</strong> Helliwell, J. F., Layard, R., Sachs, J. D., De Neve, J.-E., Aknin, L. B., &amp; Wang, S. (Eds.). (2026).
+                <em>World Happiness Report 2026</em>. University of Oxford: Wellbeing Research Centre.
+                Figure 2.1 data from <a href="https://worldhappiness.report/ed/2026/">worldhappiness.report</a>.
+                Survey data come from the Gallup World Poll. Factor values are model-based contributions
+                to each country's life evaluation, not raw measurements.
+            </p>
+        </footer>
         <div id="tooltip"></div>
     </div>
 
     <script src="https://d3js.org/d3.v7.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+    <script src="js/country-ids.js"></script>
     <script src="js/script.js"></script>
 </body>
 </html>
